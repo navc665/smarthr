@@ -12,11 +12,15 @@ os.makedirs('tmp',exist_ok=True)
 for i,c in enumerate(CAPS):
     zin = i%2==0
     z = f"1+0.14*on/{frames}" if zin else f"1.14-0.14*on/{frames}"
-    txt=c.replace("'","’").replace(":","\\:")
+    import textwrap
+    dts=''
+    for k,l in enumerate(textwrap.wrap(c,20)):
+        t=l.replace("'","\u2019").replace(":","\\:")
+        dts+=(f"drawtext=fontfile={FONT}:text='{t}':fontsize=76:fontcolor=white:borderw=7:bordercolor=black@0.85:"
+              f"x=(w-text_w)/2:y=h-560+{k}*100:alpha='min(1,(t-0.3)/0.3)',")
     vf=(f"scale=1620:2880:force_original_aspect_ratio=increase,crop=1620:2880,"
         f"zoompan=z='{z}':x='(iw-iw/zoom)/2+({(-1)**i}*40*on/{frames})':y='(ih-ih/zoom)/2':d={frames}:s=1080x1920:fps={FPS},"
-        f"drawtext=fontfile={FONT}:text='{txt}':fontsize=64:fontcolor=white:borderw=6:bordercolor=black@0.85:"
-        f"x=(w-text_w)/2:y=h-420:box=0:alpha='min(1,(t-0.3)/0.3)',format=yuv420p")
+        + dts + "format=yuv420p")
     subprocess.run(['ffmpeg','-y','-loglevel','error','-loop','1','-i',f'{IMG}/scene{i+1}.jpg','-vf',vf,'-t',str(DUR),'-r',str(FPS),'-c:v','libx264','-crf','18',f'tmp/c{i}.mp4'],check=True)
 # crossfade chain
 inputs=sum([['-i',f'tmp/c{i}.mp4'] for i in range(5)],[])

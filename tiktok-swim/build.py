@@ -1,4 +1,5 @@
-"""Assemble the 15s vertical TikTok clip from scene1..5.jpg (+ English captions, music/ambience).
+"""Put sceneN.jpg (stills) and/or sceneN.mp4 (animated clips, any size, >=1s) in the images dir; mp4 wins.
+Assemble the 15s vertical TikTok clip from scene1..5.jpg (+ English captions, music/ambience).
 Usage: python3 build.py [images_dir] [out.mp4]"""
 import subprocess, sys, os, numpy as np, wave
 IMG=sys.argv[1] if len(sys.argv)>1 else 'scenes'; OUT=sys.argv[2] if len(sys.argv)>2 else 'hello-pattaya-tiktok.mp4'
@@ -18,10 +19,16 @@ for i,c in enumerate(CAPS):
         t=l.replace("'","\u2019").replace(":","\\:")
         dts+=(f"drawtext=fontfile={FONT}:text='{t}':fontsize=76:fontcolor=white:borderw=7:bordercolor=black@0.85:"
               f"x=(w-text_w)/2:y=h-560+{k}*100:alpha='min(1,(t-0.3)/0.3)',")
-    vf=(f"scale=1620:2880:force_original_aspect_ratio=increase,crop=1620:2880,"
-        f"zoompan=z='{z}':x='(iw-iw/zoom)/2+({(-1)**i}*40*on/{frames})':y='(ih-ih/zoom)/2':d={frames}:s=1080x1920:fps={FPS},"
-        + dts + "format=yuv420p")
-    subprocess.run(['ffmpeg','-y','-loglevel','error','-loop','1','-i',f'{IMG}/scene{i+1}.jpg','-vf',vf,'-t',str(DUR),'-r',str(FPS),'-c:v','libx264','-crf','18',f'tmp/c{i}.mp4'],check=True)
+    mp4=f'{IMG}/scene{i+1}.mp4'
+    if os.path.exists(mp4):   # real animated clip: fit to 9:16, trim/loop to DUR, add captions
+        vf=("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"+dts+f"fps={FPS},format=yuv420p")
+        cmd=['ffmpeg','-y','-loglevel','error','-stream_loop','-1','-i',mp4,'-vf',vf,'-t',str(DUR),'-an','-c:v','libx264','-crf','18',f'tmp/c{i}.mp4']
+    else:                     # still image: Ken Burns zoom
+        vf=(f"scale=1620:2880:force_original_aspect_ratio=increase,crop=1620:2880,"
+            f"zoompan=z='{z}':x='(iw-iw/zoom)/2+({(-1)**i}*40*on/{frames})':y='(ih-ih/zoom)/2':d={frames}:s=1080x1920:fps={FPS},"
+            + dts + "format=yuv420p")
+        cmd=['ffmpeg','-y','-loglevel','error','-loop','1','-i',f'{IMG}/scene{i+1}.jpg','-vf',vf,'-t',str(DUR),'-r',str(FPS),'-c:v','libx264','-crf','18',f'tmp/c{i}.mp4']
+    subprocess.run(cmd,check=True)
 # crossfade chain
 inputs=sum([['-i',f'tmp/c{i}.mp4'] for i in range(5)],[])
 fc=''; prev='[0:v]'; off=DUR-XF
